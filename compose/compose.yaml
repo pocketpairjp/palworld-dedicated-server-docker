@@ -1,7 +1,7 @@
 services:
   palworld-server:
     # https://github.com/pocketpairjp/palworld-dedicated-server-docker/pkgs/container/palserver
-    image: ghcr.io/pocketpairjp/palserver:v1.1.0.106683
+    image: ghcr.io/pocketpairjp/palserver:v1.1.1.106792
 
     entrypoint: /pal/helper.sh
 
