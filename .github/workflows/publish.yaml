@@ -45,7 +45,7 @@ jobs:
             [[ "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]
           done
           if [[ -n "$EXPECTED" ]]; then
-            [[ "$EXPECTED" =~ ^sha256:[a-f0-9]{64}$ && "$TAG" != latest && "$GITHUB_REF_NAME" == main ]]
+            [[ "$EXPECTED" =~ ^sha256:[a-f0-9]{64}$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+\.[0-9]{1,9}$ && "$GITHUB_REF_NAME" == main ]]
           fi
 
       - uses: aws-actions/configure-aws-credentials@v4
@@ -69,6 +69,14 @@ jobs:
             src="docker://$ECR@$EXPECTED"
             # NOTE: list-tags must succeed before a missing tag is treated as available.
             tags=$(skopeo list-tags "docker://$DEST")
+            # This run may have been queued before a newer release completed.
+            # Check the registry inside the publish lock, before the first write.
+            newest=$(jq -er '[.Tags[] | capture("^v[0-9]+[.][0-9]+[.][0-9]+[.](?<revision>[0-9]+)$") | .revision | tonumber] | max // 0' <<<"$tags")
+            revision=${TAG##*.}
+            if (( 10#$revision < newest )); then
+              echo "::error::A newer image revision is already published. Leaving release tags, latest and Compose unchanged."
+              exit 1
+            fi
             if jq -e --arg tag "$TAG" '.Tags | index($tag) != null' <<<"$tags" >/dev/null; then
               existing=$(skopeo inspect --format '{{.Digest}}' "docker://$DEST:$TAG")
               [[ "$existing" == "$EXPECTED" ]]
